@@ -498,7 +498,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.4,<3" },
+    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.4,<2.5" },
     { name = "pdf-inspector", specifier = ">=1.27.2,<1.28" },
 ]
 provides-extras = ["mcp"]

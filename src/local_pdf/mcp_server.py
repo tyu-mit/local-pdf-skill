@@ -130,7 +130,11 @@ def render(
 def clean(
     run_id: Annotated[str | None, Field(description="The run ID that render printed")] = None,
     all_old_runs: Annotated[
-        bool, Field(description="Delete all runs older than 60 minutes, also those of other chats that are still open")
+        bool,
+        Field(
+            strict=True,  # otherwise the text "true" and the number 1 would start the cleanup too
+            description="Delete all runs older than 60 minutes, also those of other chats that are still open",
+        ),
     ] = False,
 ) -> str:
     """Delete the pictures of one render call. Give its run_id. Use all_old_runs only if the user asks for it."""

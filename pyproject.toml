@@ -18,7 +18,8 @@ classifiers = [
 dependencies = ["pdf-inspector>=1.27.2,<1.28"]
 
 [project.optional-dependencies]
-mcp = ["mcp>=2.4,<3"]
+# strict_tool in mcp_server.py uses an internal part of the SDK, so another minor version needs a test run first.
+mcp = ["mcp>=2.4,<2.5"]
 
 [project.scripts]
 local-pdf = "local_pdf.cli:main"

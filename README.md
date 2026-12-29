@@ -95,9 +95,11 @@ These commands and folders come from the documentation of the four agents. Not e
 Pictures stay until they are deleted:
 
 - **One run:** `local-pdf clean RUN_ID`, or the MCP tool `clean` with `run_id`.
-- **All runs older than 60 minutes:** `local-pdf clean` without any argument, or the MCP tool `clean` with `all_old_runs: true`. This can delete pictures that another chat still needs, because the program cannot know that.
+- **All runs older than 60 minutes (bulk cleanup):** `local-pdf clean` without a run ID, or the MCP tool `clean` with `all_old_runs: true`. `local-pdf clean --older-than MINUTES` sets a higher age. A bulk cleanup can delete pictures that another chat still needs, because the program cannot know that.
 
-An empty run ID is an error in both cases. The MCP tool also refuses a call with neither or both arguments, and every MCP tool refuses arguments that it does not know.
+An empty run ID is an error, so `local-pdf clean "$ID"` deletes nothing if the variable is empty. Keep the quotes: without them the shell drops the empty argument, and the command is a bulk cleanup.
+
+The MCP tool needs exactly one of its two arguments, and only the JSON value `true` starts a bulk cleanup, not the text `"true"` or the number 1. Every MCP tool refuses arguments that it does not know.
 
 For the MCP server, set the variable in the `env` block of the server configuration.
 

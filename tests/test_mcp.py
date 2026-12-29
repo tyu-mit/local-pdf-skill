@@ -181,6 +181,14 @@ def test_bad_clean_calls_delete_nothing(session, pages, arguments):
     assert result["isError"]
 
 
+@pytest.mark.parametrize("value", ["true", "True", "1", "yes", "on", 1, 1.0, [True]], ids=repr)
+def test_only_the_boolean_true_starts_a_bulk_cleanup(session, pages, value):
+    sentinel = make_run(pages, OLD_RUN, old=True)
+    result = session.call("clean", all_old_runs=value)
+    assert (sentinel / "page-1.png").exists()
+    assert result["isError"] and "all_old_runs" in result["content"][0]["text"]
+
+
 def test_targeted_and_intentional_bulk_cleanup(session, pages):
     old, other_old = (make_run(pages, f"20260101-000000-{end * 6}", old=True) for end in "ab")
     young = make_run(pages, "20260101-000000-cccccc", old=False)
