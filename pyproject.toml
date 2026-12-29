@@ -1,0 +1,55 @@
+[project]
+name = "local-pdf-skill"
+version = "0.1.0"
+description = "Read local PDF files in small steps: a command line tool, an agent skill and a local MCP server"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "tyu-mit" }]
+requires-python = ">=3.11"
+keywords = ["pdf", "agent-skills", "mcp", "offline"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+]
+# The text repairs were checked with 1.27, so another minor version needs a test run first.
+dependencies = ["pdf-inspector>=1.27.2,<1.28"]
+
+[project.optional-dependencies]
+mcp = ["mcp>=2.4,<3"]
+
+[project.scripts]
+local-pdf = "local_pdf.cli:main"
+local-pdf-mcp = "local_pdf.mcp_server:main"
+
+[project.urls]
+Repository = "https://github.com/tyu-mit/local-pdf-skill"
+
+[dependency-groups]
+dev = ["pillow>=11", "pytest>=8", "reportlab>=4.2", "ruff>=0.14"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/local_pdf"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "PL", "TID252", "RUF100"]
+# Subprocesses are always started without a shell, and small numbers in the code are explained where they stand.
+ignore = ["B905", "PLR0911", "PLR0913", "PLR2004", "S603"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["PLR0917", "S"]
+# The parameters of a tool are its schema.
+"src/local_pdf/mcp_server.py" = ["PLR0917"]
