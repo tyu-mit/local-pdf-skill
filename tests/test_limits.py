@@ -84,7 +84,7 @@ def test_normal_documents_pass(folder):
         document.save()
         assert run("render", folder / name, "--pages", 1, "--dpi", dpi).returncode == 0
     thesis = write_pdf(folder / "thesis.pdf", [[f"Chapter text {n}"] for n in range(700)])
-    assert run("inspect", thesis).stdout.startswith("700 pages")
+    assert "\n700 pages, " in run("inspect", thesis).stdout
 
 
 @pytest.mark.parametrize("value", ["0", "-3", "many", "1.5"])

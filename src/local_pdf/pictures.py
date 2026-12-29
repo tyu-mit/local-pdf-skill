@@ -144,10 +144,11 @@ def age_in_minutes(folder: Path) -> float:
 
 
 def command_clean(options: argparse.Namespace) -> None:
-    if options.run_id and not RUN_ID.fullmatch(options.run_id):
+    is_bulk = options.run_id is None  # an empty run ID, as from an unset shell variable, is an error
+    if not is_bulk and not RUN_ID.fullmatch(options.run_id):
         raise UserError("that is not a run ID; it looks like 20260131-120000-a1b2c3")
     base = pages_folder()
-    if options.run_id:
+    if not is_bulk:
         result = remove_run(base / options.run_id, base)
         if result == "busy":
             raise UserError("this run is still being rendered; try again when render has finished")
@@ -163,6 +164,6 @@ def command_clean(options: argparse.Namespace) -> None:
             removed = [remove_run(path, base) for path in old].count("removed")
     left = list(base.iterdir())
     kept = ""
-    if left and not options.run_id:
+    if left and is_bulk:
         kept = f" Runs younger than {minutes} minutes are kept; remove your own with its run ID."
     print(f"Removed {removed} run(s). {len(left)} left.{kept}")

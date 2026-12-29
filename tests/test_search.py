@@ -38,6 +38,19 @@ def test_slow_regex_is_stopped(folder):
     assert time.monotonic() - start < 15
 
 
+def test_the_match_is_part_of_a_word_and_case_is_ignored(five_pages):
+    assert "5 matches on pages 1-5" in run("search", five_pages, "--query", "OMMO").stdout
+
+
+def test_the_limit_is_named_only_if_something_is_missing(folder):
+    line = "needle " + "word " * 58 + "end"
+    pdf = write_pdf(folder / "exact.pdf", [[line]])
+    whole = run("search", pdf, "--query", "needle").stdout
+    snippet = whole.split("--- Page 1\n")[1].rstrip("\n")
+    assert run("search", pdf, "--query", "needle", "--max-chars", len(snippet)).stdout == whole
+    assert "output limit of" in run("search", pdf, "--query", "needle", "--max-chars", len(snippet) - 1).stdout
+
+
 def test_many_matches_give_short_snippets(folder):
     lines = [f"Sentence {i} mentions the elastomer {'and other words ' * 3}{i}." for i in range(40)]
     pdf = write_pdf(folder / "often.pdf", [lines])

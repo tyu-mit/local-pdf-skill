@@ -25,6 +25,7 @@ from local_pdf.pictures import BULK_MIN_AGE_MINUTES, command_clean
 from local_pdf.read_command import command_read
 from local_pdf.render_command import command_render
 from local_pdf.search_command import MANY_MATCHES, SNIPPET_UNIT_CHARS, command_search
+from local_pdf.untrusted import without_invisible, without_markers
 
 
 def whole_number(low: int, high: int):
@@ -56,7 +57,12 @@ def build_parser() -> argparse.ArgumentParser:
     read = add("read", command_read, "Text of the given pages as compact Markdown")
     read.add_argument("--pages", required=True, help="for example 1-3 or 1,5,8-10")
     read.add_argument("--tables", action="store_true", help="only the tables and their captions")
-    read.add_argument("--max-chars", type=whole_number(200, MAX_CHARS_LIMIT), default=24_000)
+    read.add_argument(
+        "--max-chars",
+        type=whole_number(200, MAX_CHARS_LIMIT),
+        default=24_000,
+        help="of text; for several pages, the marks between them count too",
+    )
     read.add_argument(
         "--offset",
         type=whole_number(0, 10**8),
@@ -65,7 +71,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     search = add("search", command_search, "Find text in the whole document; prints short snippets with page numbers")
     search.add_argument(
-        "--query", required=True, action="append", help="text to find (case is ignored); can be given several times"
+        "--query",
+        required=True,
+        action="append",
+        help="text to find, also inside words; case is ignored; can be given several times",
     )
     search.add_argument("--regex", action="store_true", help="treat every query as a regular expression")
     search.add_argument(
@@ -144,9 +153,10 @@ def main() -> int:
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), native_messages_dropped():
         code = run_command()
+    errors = without_markers(without_invisible(err.getvalue()))  # messages of argparse repeat arguments as they are
     used_bytes = used_lines = 0
     for collected, target, max_bytes, max_lines in (
-        (err.getvalue(), sys.stderr, ERROR_BYTES, ERROR_LINES),
+        (errors, sys.stderr, ERROR_BYTES, ERROR_LINES),
         (out.getvalue(), sys.stdout, TOTAL_BYTES, TOTAL_LINES),
     ):
         text = collected.encode(errors="backslashreplace").decode()  # file names may hold bytes that are no UTF-8

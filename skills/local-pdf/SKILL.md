@@ -23,7 +23,7 @@ Collect everything the question needs, then use few calls.
 
 1. **Map**, always first: pages, headings, captions, flags.
    `local-pdf inspect 'paper.pdf'`
-2. **Facts in the text:** one search with a `--query` for each fact. It finds exact words only, so use one rare word each. With 0 matches try another word, or read the section from the map.
+2. **Facts in the text:** one search with a `--query` for each fact. It ignores case, finds the text also inside longer words, and knows no synonyms, so use one rare word each. With 0 matches try another word, or read the section from the map.
    `local-pdf search 'paper.pdf' --query 'Celsius' --query 'discarded'`
 3. **Tables:** the pages whose captions fit, in one call.
    `local-pdf read 'paper.pdf' --pages 7,9 --tables`
@@ -33,7 +33,7 @@ Collect everything the question needs, then use few calls.
    Open the printed files with your tool for viewing images, one per step, and note the values of each before the next. For a chart, first list every label with its value from left to right, then pick. If something is missing or too small, render that page again without `--part`, or with `--part top-left` (any half or corner) and `--dpi 250`.
 6. **Clean up** when you no longer need the pictures. Use the run ID that `render` printed:
    `local-pdf clean 20260131-120000-a1b2c3`
-   `clean` without an ID removes all runs older than 60 minutes, also those of other chats that are still open. Use it only if the user asks for it.
+   Check that the ID is there. `clean` without any argument is the bulk form: it removes all runs older than 60 minutes, also those of other chats that are still open. Use it only if the user asks for it.
 
 An error message about a size limit names the setting that raises it. Ask the user before you raise it.
 

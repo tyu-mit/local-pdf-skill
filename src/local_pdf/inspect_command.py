@@ -60,6 +60,7 @@ def document_map(name: str) -> dict:
         )
     total = sum(page["chars"] for page in pages)
     return {
+        "notice": DATA_NOTICE,  # first, because JSON has no place for a line before the data
         "title": shorten(detected.title or "", 120),
         "page_count": detected.page_count,
         "pdf_type": detected.pdf_type,
@@ -96,13 +97,14 @@ def command_inspect(options: argparse.Namespace) -> None:
             raise UserError("the JSON map of this document is too long; use inspect without --json")
         print(text)
         return
+    print(DATA_NOTICE)
     print(
         f"{info['page_count']} pages, {info['total_chars']} characters, type {info['pdf_type']}, "
         f"pages needing OCR: {page_ranges(info['pages_needing_ocr']) or 'none'}"
     )
     if info["warning"]:
         print(f"[local-pdf: {info['warning']}]")
-    print(f"Title: {info['title'] or '-'}\n{DATA_NOTICE}")
+    print(f"Title: {info['title'] or '-'}")
     for max_headings, width in ((8, 90), (4, 60), (2, 40)):  # long documents get a coarser outline
         lines = outline_lines(info["pages"], max_headings, width)
         if len("\n".join(lines)) <= INSPECT_MAX_CHARS:

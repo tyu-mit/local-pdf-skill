@@ -6,6 +6,7 @@ from local_pdf.document import Page, extract_pages, note_lines, open_pdf, parse_
 from local_pdf.outline import page_outline
 from local_pdf.output import BODY_BYTES, BODY_LINES, DATA_NOTICE, UserError, cut_to_fit, fits, page_ranges
 from local_pdf.tables import MARKDOWN_TABLE
+from local_pdf.untrusted import without_markers
 
 
 def tables_only(page: Page) -> str:
@@ -18,7 +19,7 @@ def tables_only(page: Page) -> str:
         for caption in page_outline(page.text)[1]
         if caption.lower().startswith("table")
     ]
-    return "\n".join(text for _, text in sorted(blocks + captions))
+    return without_markers("\n".join(text for _, text in sorted(blocks + captions)))
 
 
 def section_of(number: int, page: Page, options: argparse.Namespace) -> tuple[str, str]:
@@ -46,7 +47,7 @@ def command_read(options: argparse.Namespace) -> None:
     body, returned, note = "", [], ""
     for number in numbers:
         head, text = section_of(number, pages[number], options)
-        if fits(f"{body}{head}{text}\n", options.max_chars + len(head)):
+        if fits(f"{body}{head}{text}".rstrip("\n"), options.max_chars + len(head)):
             body += f"{head}{text}\n"
             returned.append(number)
             continue
@@ -55,6 +56,8 @@ def command_read(options: argparse.Namespace) -> None:
             head, text = section_of(number, extract_pages(data, [number])[number], options)
             shown = cut_to_fit(text, BODY_BYTES - len(head.encode()), BODY_LINES - head.count("\n"), options.max_chars)
             body, returned = f"{head}{shown}\n", [number]
+            if not text[len(shown) :].strip():  # read alone, the page can be shorter than among others
+                break
             how = (
                 "read this page without --tables"
                 if options.tables

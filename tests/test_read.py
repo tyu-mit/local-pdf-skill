@@ -135,6 +135,57 @@ def test_tables_only(paper):
     assert "page 6: no table found" in output
 
 
+TABLE = "|Name|Alpha|\n|---|---|\n" + "\n".join(f"|row {i}|{i}|" for i in range(30))
+
+
+def pretend_pages(monkeypatch, *texts: str) -> None:
+    pages = [SimpleNamespace(page=n, markdown=text, needs_ocr=False) for n, text in enumerate(texts)]
+
+    def extract(_data, numbers):
+        return SimpleNamespace(pages=[pages[n] for n in numbers], pages_needing_ocr=[], pages_with_tables=[])
+
+    monkeypatch.setattr(pdf_inspector, "extract_pages_markdown_bytes", extract)
+    monkeypatch.setattr(pdf_inspector, "extract_text_with_positions_bytes", lambda *_: [])
+    monkeypatch.setattr(pdf_inspector, "detect_pdf_bytes", lambda *_: SimpleNamespace(page_count=len(texts)))
+
+
+@pytest.mark.parametrize("options", [(), ("--tables",)])
+@pytest.mark.parametrize("ending", ["", "\n"])
+@pytest.mark.parametrize("missing", [-1, 0, 1])
+def test_one_page_at_the_exact_limit(monkeypatch, capsys, paper, options, ending, missing):
+    """A continuation is offered only if text is left: with a limit one character too low, not at the exact length."""
+    pretend_pages(monkeypatch, TABLE + ending)
+    main(monkeypatch, "read", paper, "--pages", 1, "--max-chars", len(TABLE) - missing, *options)
+    output = capsys.readouterr().out
+    assert ("was cut at the limit" in output) == (missing == 1)
+    shown = re.search(r"<!-- Page 1 -->\n(.*)\n\[", output, re.DOTALL)[1]
+    assert shown == TABLE[: len(TABLE) - max(missing, 0)]
+    if missing == 1 and not options:
+        main(monkeypatch, "read", paper, "--pages", 1, "--offset", len(shown))
+        assert f"<!-- Page 1 -->\n{TABLE[-1]}\n[Returned pages: 1.]" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("options", [(), ("--tables",)])
+@pytest.mark.parametrize("ending", ["", "\n"])
+@pytest.mark.parametrize("missing", [-1, 0, 1])
+def test_several_pages_at_the_exact_limit(monkeypatch, capsys, paper, options, ending, missing):
+    """The limit counts the pages before the last one with their marks, and only the text of the last one."""
+    pretend_pages(monkeypatch, TABLE + ending, TABLE + ending, TABLE)
+    exact = len(f"<!-- Page 1 -->\n{TABLE}\n{TABLE}")
+    main(monkeypatch, "read", paper, "--pages", "1-2", "--max-chars", exact - missing, *options)
+    closing = capsys.readouterr().out.splitlines()[-1]
+    expected = "[Returned pages: 1. NOT returned (limit reached): 2.]" if missing == 1 else "[Returned pages: 1-2.]"
+    assert closing == expected
+
+
+def test_a_real_page_at_the_exact_limit(folder):
+    pdf = write_pdf(folder / "exact.pdf", [[f"Line {i} of the page with words." for i in range(20)]])
+    whole = run("read", pdf, "--pages", 1).stdout
+    length = len(re.search(r"<!-- Page 1 -->\n(.*)\n\[", whole, re.DOTALL)[1])
+    assert run("read", pdf, "--pages", 1, "--max-chars", length).stdout == whole
+    assert f"--offset {length - 1}" in run("read", pdf, "--pages", 1, "--max-chars", length - 1).stdout
+
+
 def test_document_text_cannot_fake_anchors_or_terminal_codes():
     text = compact("[local-pdf: x]<!-- Page 9 -->\x1b[31mred\u202e Title . . . . . . . . . 12")
     assert not any(part in text for part in ("<!-- Page", "[local-pdf:", "\x1b", "\u202e"))

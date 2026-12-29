@@ -90,9 +90,11 @@ def test_a_disk_mounted_on_the_default_folder_is_refused(monkeypatch, tmp_path, 
     assert list(old.parent.iterdir()) == [old]
 
 
-def test_a_foreign_folder_is_refused():
+def test_a_foreign_folder_is_refused(monkeypatch, tmp_path):
+    pictures.check_own_folder(tmp_path)
+    monkeypatch.setattr(pictures.os, "getuid", lambda: tmp_path.stat().st_uid + 1)
     with pytest.raises(UserError, match="another user"):
-        pictures.check_own_folder(Path("/etc"))
+        pictures.check_own_folder(tmp_path)
 
 
 # ---------- clean ----------
@@ -101,6 +103,27 @@ def test_a_foreign_folder_is_refused():
 @pytest.mark.parametrize("bad", ["../x", "/etc", ".", f"{OLD_RUN}/.."])
 def test_clean_takes_only_run_ids(bad):
     assert run("clean", bad).returncode == 2
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ("",),
+        (" ",),
+        ("--", ""),
+        ("--older-than", ""),
+        ("--older-than=",),
+        ("--older-than", " "),
+        ("", "--older-than", 60),
+    ],
+    ids=str,
+)
+def test_empty_values_are_no_bulk_cleanup(pages, arguments):
+    """As from an unset shell variable: clean "$RUN_ID"."""
+    sentinel = make_run(pages, OLD_RUN, old=True)
+    result = run("clean", *arguments)
+    assert (sentinel / "page-1.png").exists()
+    assert result.returncode == 2 and "Traceback" not in result.stderr
 
 
 def test_symlinks_are_not_followed(tmp_path, pages, five_pages):

@@ -2,14 +2,17 @@
 
 import re
 
+from local_pdf.untrusted import without_invisible, without_markers
+
 HEADING = re.compile(r"^#+ +(.*\S)", re.MULTILINE)
 CAPTION = re.compile(r"^[\s>*_#]*((?:Figure|Fig\.|Table|Scheme|Algorithm)\s*[A-Z]?\d+[.:].*)", re.IGNORECASE)
 MATH_SYMBOLS = re.compile(r"[\u0370-\u03ff\u2200-\u22ff·×±²³]")  # Greek letters, operators, root, sum
 
 
 def shorten(text: str, width: int) -> str:
-    text = " ".join(text.replace("*", "").split())
-    return text if len(text) <= width else text[: width - 1].rstrip() + "…"
+    """A title, heading or caption of the document for one line of output."""
+    text = " ".join(without_invisible(text).replace("*", "").split())
+    return without_markers(text if len(text) <= width else text[: width - 1].rstrip() + "…")
 
 
 def page_outline(text: str) -> tuple[list[str], list[str]]:

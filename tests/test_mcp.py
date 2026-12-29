@@ -17,6 +17,7 @@ from local_pdf import mcp_server
 from local_pdf.areas import PARTS
 from local_pdf.output import TOTAL_BYTES
 from tests.pdfs import write_pdf
+from tests.test_pictures import OLD_RUN, make_run
 from tests.test_poppler import fake_program
 from tests.tool import run
 
@@ -137,6 +138,56 @@ def test_errors_are_tool_errors_of_one_line(session, five_pages):
         result = session.call(tool, **arguments)
         assert result["isError"] and message in result["content"][0]["text"], tool
         assert "Traceback" not in result["content"][0]["text"]
+
+
+def test_only_known_arguments_are_accepted(session, five_pages, pages):
+    """On all five tools, by the schema and by the server itself."""
+    number = session.send("tools/list", {})
+    for tool in session.answers(number)[number]["result"]["tools"]:
+        assert tool["inputSchema"]["additionalProperties"] is False, tool["name"]
+    file = str(five_pages)
+    valid = {
+        "inspect": {"file": file},
+        "search": {"file": file, "queries": ["marker"]},
+        "read": {"file": file, "pages": "1"},
+        "render": {"file": file, "pages": "1", "dpi": 50},
+        "clean": {"all_old_runs": True},
+    }
+    for tool, arguments in valid.items():
+        result = session.call(tool, **arguments, unexpectedKey=1)
+        assert result["isError"] and "unexpectedKey" in result["content"][0]["text"], tool
+        assert not pages.exists()
+    for tool, arguments in valid.items():
+        assert not session.call(tool, **arguments).get("isError"), tool
+
+
+BAD_CLEAN_CALLS = [
+    {"run_id": ""},
+    {"runId": "20260101-000000-999999"},
+    {},
+    {"run_id": None},
+    {"run_id": " "},
+    {"all_old_runs": False},
+    {"run_id": "", "all_old_runs": True},
+    {"run_id": OLD_RUN, "all_old_runs": True},
+]
+
+
+@pytest.mark.parametrize("arguments", BAD_CLEAN_CALLS, ids=str)
+def test_bad_clean_calls_delete_nothing(session, pages, arguments):
+    sentinel = make_run(pages, OLD_RUN, old=True)
+    result = session.call("clean", **arguments)
+    assert (sentinel / "page-1.png").exists()
+    assert result["isError"]
+
+
+def test_targeted_and_intentional_bulk_cleanup(session, pages):
+    old, other_old = (make_run(pages, f"20260101-000000-{end * 6}", old=True) for end in "ab")
+    young = make_run(pages, "20260101-000000-cccccc", old=False)
+    assert not session.call("clean", run_id=old.name).get("isError")
+    assert sorted(pages.iterdir()) == [other_old, young]
+    assert "Removed 1 run(s)" in session.call("clean", all_old_runs=True)["content"][0]["text"]
+    assert list(pages.iterdir()) == [young]
 
 
 def test_a_picture_that_is_too_large_is_refused_and_removed(monkeypatch, five_pages, pages):

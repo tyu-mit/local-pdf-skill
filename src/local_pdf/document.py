@@ -9,9 +9,10 @@ import pdf_inspector
 from pdf_inspector import PdfResult
 
 from local_pdf.limits import MAX_DOCUMENT_PAGES, MAX_FILE_MB, limit
-from local_pdf.output import CONTROL_CHARACTERS, UserError, brief
+from local_pdf.output import UserError, brief
 from local_pdf.poppler import TEXT_SECONDS, run_poppler
 from local_pdf.tables import MERGED_NOTE, REPAIRED_NOTE, fix_merged_cells
+from local_pdf.untrusted import without_invisible, without_markers
 
 KEPT_TEXT_SHARE = 0.7
 OCR_NOTE = "text may be incomplete or wrong; use render to check"
@@ -103,15 +104,14 @@ def parse_pages(spec: str, page_count: int) -> list[int]:
 
 
 def compact(markdown: str) -> str:
-    """Shorten padding that costs tokens and carries nothing. pdf_inspector has no option for this."""
-    text = CONTROL_CHARACTERS.sub("", markdown)
-    # Only this program may write anchors and notes
-    text = text.replace("<!-- Page", "<!- Page").replace("[local-pdf:", "(local-pdf:")
+    """Shorten padding that costs tokens and carries nothing, and make the text safe to print."""
+    text = without_invisible(markdown)
     text = re.sub(r"(?:\.[ \t]?){5,}", " ... ", text)  # dot leaders
     text = re.sub(r"(?<=\S)[ \t]{2,}", " ", text)  # padding inside lines, also in tables
     text = re.sub(r"\|[ \t]*:?-{3,}:?[ \t]*(?=\|)", "|---", text)
     text = re.sub(r"[ \t]+$", "", text, flags=re.MULTILINE)
-    return re.sub(r"\n{3,}", "\n\n", text).strip()
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    return without_markers(text)  # last, because the steps before can bring the parts of a marker together
 
 
 def plain_text(data: bytes, page: int) -> str:

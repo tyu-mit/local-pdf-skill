@@ -92,7 +92,12 @@ These commands and folders come from the documentation of the four agents. Not e
 - **Linux with systemd:** `/run/user/<uid>/local-pdf-pages`, which is in RAM (tmpfs). The program checks this.
 - **Everywhere else** (macOS, many containers): there is no default. Set `LOCAL_PDF_PAGES_DIR` to the absolute path of an existing folder. The program creates `local-pdf-pages` inside it. If that folder is not on tmpfs, the pictures are written to disk, and `render` says so.
 
-Pictures stay until `clean RUN_ID` deletes them. `clean` without a run ID deletes every run older than 60 minutes. It cannot know if another chat still needs such a run.
+Pictures stay until they are deleted:
+
+- **One run:** `local-pdf clean RUN_ID`, or the MCP tool `clean` with `run_id`.
+- **All runs older than 60 minutes:** `local-pdf clean` without any argument, or the MCP tool `clean` with `all_old_runs: true`. This can delete pictures that another chat still needs, because the program cannot know that.
+
+An empty run ID is an error in both cases. The MCP tool also refuses a call with neither or both arguments, and every MCP tool refuses arguments that it does not know.
 
 For the MCP server, set the variable in the `env` block of the server configuration.
 
@@ -114,14 +119,14 @@ What the program cannot do:
 - Values in charts can be misread by the model that looks at the picture. Check important numbers yourself.
 - A page is flagged for lost text only if more than 30 % of its letters are missing.
 - Some fonts cannot be decoded. Such a page is reported as having no text, even if other programs can read it.
-- `search` finds exact words or regular expressions, no synonyms.
+- `search` ignores case and finds the text also inside longer words: `force` finds `Forces` and `reinforced`. It knows no synonyms. `--regex` allows patterns such as `\bforce\b`.
 - Merged table cells are repaired only where the result is certain. Other cells stay as they are, with a warning.
 
 ## Privacy and safety
 
 - Nothing is sent over the network by `local-pdf` or `local-pdf-mcp`. Your agent sends what it reads to its model, which may be a remote service.
 - Agents may store chats on disk, with the text and pictures they opened.
-- **Prompt injection is not prevented.** A PDF can hold text that tries to give orders to the model. The output is marked as data, and a model can still follow it. Read untrusted PDFs with an agent that has no shell, no file access and no network tools, through the MCP server.
+- **Prompt injection is not prevented.** A PDF can hold text that tries to give orders to the model. The output is marked as data (in `inspect --json` by the first key, `notice`), and a model can still follow it. Read untrusted PDFs with an agent that has no shell, no file access and no network tools, through the MCP server.
 - **The MCP server can open every PDF that your user account can read.** It has no list of allowed folders.
 
 [SECURITY.md](SECURITY.md) has more details.
@@ -137,9 +142,15 @@ The tests use PDFs that they generate themselves. No real paper is part of the t
 ## Credits
 
 - [pdf-inspector](https://github.com/firecrawl/pdf-inspector) by Firecrawl extracts text and tables. It has the [MIT license](https://github.com/firecrawl/pdf-inspector/blob/main/LICENSE) and is installed as a dependency.
-- [Poppler](https://poppler.freedesktop.org/) provides `pdftotext`, `pdfinfo` and `pdftoppm`. It has the [GPL](https://gitlab.freedesktop.org/poppler/poppler/-/blob/master/COPYING). It is not part of this repository and is not installed with it; `local-pdf` starts its programs as separate processes. See the [poppler README](https://gitlab.freedesktop.org/poppler/poppler/-/blob/master/README.md) for what that project says about programs that use it.
+- [Poppler](https://poppler.freedesktop.org/) provides `pdftotext`, `pdfinfo` and `pdftoppm`. It has the [GPL](https://gitlab.freedesktop.org/poppler/poppler/-/blob/master/COPYING), see "License".
 - [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) (MIT) is an optional dependency.
 
 ## License
 
-[MIT](LICENSE)
+`local-pdf` has the [MIT license](LICENSE).
+
+It needs poppler, whose [README](https://gitlab.freedesktop.org/poppler/poppler/-/blob/master/README.md) says:
+
+> Note that **Poppler is licensed under the GPL**, not the LGPL, so programs which call Poppler must be licensed under the GPL as well.
+
+The facts about this project: it ships no poppler code, you install poppler yourself, and `local-pdf` starts `pdftotext`, `pdfinfo` and `pdftoppm` as separate processes. This is a description and no legal opinion. If the question matters for your use, get advice.

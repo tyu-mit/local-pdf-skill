@@ -117,15 +117,18 @@ def command_search(options: argparse.Namespace) -> None:
     if not snippets:
         return
     sections, body, warned = section_names(pages), "", set()
-    for number, low, high, start in snippets:
+    for index, (number, low, high, start) in enumerate(snippets, 1):
         name = [heading for position, heading in sections[number] if position <= start][-1]
         notes = "" if number in warned else note_lines(number, pages[number])
         head = f"--- Page {number}{f', section: {name}' if name else ''}\n{notes}"
         section = f"{head}{pages[number].text[low:high].strip()}\n"
-        if not fits(body + section, options.max_chars):
+        if not fits((body + section).rstrip("\n"), options.max_chars):
             if not body:
-                text = section[len(head) :]
-                body = f"{head}{cut_to_fit(text, BODY_BYTES - len(head.encode()), BODY_LINES, options.max_chars)}\n"
+                text = section[len(head) :].rstrip("\n")
+                shown = cut_to_fit(text, BODY_BYTES - len(head.encode()), BODY_LINES, options.max_chars)
+                body = f"{head}{shown}\n"
+                if shown == text and index == len(snippets):  # only the head is above the limit, nothing is missing
+                    break
             body += f"[output limit of {options.max_chars} characters reached; use a more exact query]\n"
             break
         body += section
